@@ -33,14 +33,14 @@ import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { sm_log } from './utils.js';
 import { migrateSettings } from './migration.js';
 import { color_from_string, smStyleManager, build_menu_info } from './base.js';
-import { source_remove_if_alive, source_is_alive } from './common.js';
+import { hasXeGraphicsCounter, source_remove_if_alive, source_is_alive } from './common.js';
 import { smMountsMonitor, Bar, Pie } from './mounts.js';
 import { Battery } from './widgets/battery.js';
 import { Cpu } from './widgets/cpu.js';
 import { Disk } from './widgets/disk.js';
 import { Fan } from './widgets/fan.js';
 import { Freq } from './widgets/frequency.js';
-import { Gpu } from './widgets/gpu.js';
+import { Gpu, XeGpu } from './widgets/gpu.js';
 import { Npu } from './widgets/npu.js';
 import { Icon } from './widgets/icon.js';
 import { Mem } from './widgets/memory.js';
@@ -152,7 +152,8 @@ export default class SystemMonitorExtension extends Extension {
     // down the whole extension (or abort a sync mid-way), so widget
     // construction failures are contained here and the entry skipped.
     _createWidget(config) {
-        const WidgetClass = WIDGET_CLASSES[config.type];
+        const xeGraphics = config.type === 'gpu' && config.device === '0' && hasXeGraphicsCounter;
+        const WidgetClass = xeGraphics ? XeGpu : WIDGET_CLASSES[config.type];
         if (!WidgetClass) {
             sm_log(`Skipping monitor ${config.uuid}: unknown type "${config.type}"`, 'warn');
             return null;

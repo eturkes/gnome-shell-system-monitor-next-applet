@@ -11,7 +11,7 @@ import Adw from "gi://Adw";
 
 import { ExtensionPreferences, gettext as _ } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 
-import { list_sensors_async, source_is_alive, source_remove_if_alive } from './common.js';
+import { hasXeGraphicsCounter, list_sensors_async, source_is_alive, source_remove_if_alive } from './common.js';
 
 const N_ = function (e) {
     return e;
@@ -513,7 +513,8 @@ const SMMonitorRow = GObject.registerClass({
             this._emitChanged();
         });
 
-        let colorNames = COLOR_MAP[c.type] || [];
+        const xeGraphics = c.type === 'gpu' && c.device === '0' && hasXeGraphicsCounter;
+        let colorNames = xeGraphics ? ['used'] : COLOR_MAP[c.type] || [];
         if (!c.colors) c.colors = {};
         for (let colorName of colorNames) {
             let actionRow = new Adw.ActionRow({title: _(capitalize(colorName))});
