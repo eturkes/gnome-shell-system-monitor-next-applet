@@ -4,7 +4,7 @@ The personal branch is `master` on `origin`. The original project is
 `upstream`. The personal extension ID is `system-monitor-next@eturkes.com`
 so GNOME Extensions updates cannot replace it. The settings schema and path
 are unchanged. Keep the upstream display name and use the version name
-(currently `40-personal.2`, based on upstream `v3.40`) to identify the build.
+(currently `40-personal.3`, based on upstream `v3.40`) to identify the build.
 Only the fork is installed. The upstream Git remote remains for updates.
 
 Run `make install` from the checkout, then start a fresh GNOME Shell session
