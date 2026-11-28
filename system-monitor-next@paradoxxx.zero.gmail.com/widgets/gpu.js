@@ -2,7 +2,7 @@
 
 import { gettext as _ } from "resource:///org/gnome/shell/extensions/extension.js";
 import Gio from "gi://Gio";
-import { xeIdleCounter } from '../common.js';
+import { xeIdleCounter, xeMediaIdleCounter } from '../common.js';
 import { Residency } from './residency.js';
 import { ElementBase } from '../base.js';
 
@@ -121,12 +121,21 @@ const Gpu = class SystemMonitor_Gpu extends ElementBase {
 }
 
 export class XeGpu extends Residency {
-    static counter = xeIdleCounter;
+    static counters = [xeIdleCounter, xeMediaIdleCounter];
     static metadata = {
         name: 'GPU',
         metrics: [{ key: 'used', color: true }],
+        menuLayout: 'dual',
+        menuDualLabels: ['Graphics', 'Media'],
         tooltipUnit: '%',
     };
+
+    resultFor(percentages) {
+        const result = super.resultFor(percentages);
+        result.menuDisplay = String(percentages[0] ?? '—');
+        result.menuDisplay2 = String(percentages[1] ?? '—');
+        return result;
+    }
 
     activePercent(idleMs, elapsedUs) {
         return 100 * (1 - idleMs * 1000 / elapsedUs);

@@ -3,35 +3,54 @@ import GLib from 'gi://GLib';
 import { ElementBase } from '../base.js';
 import { parse_bytearray } from '../common.js';
 
-// Sample a cumulative hardware counter against monotonic elapsed time.
-export class Residency extends ElementBase {
-    constructor(extension, config) {
-        super(extension, config);
-        this.max = 100;
-    }
-
-    collectAsync(callback) {
-        this.constructor.counter.load_contents_async(null, (source, result) => {
-            let sample = null;
+function readCounter(file) {
+    return new Promise(resolve => {
+        file.load_contents_async(null, (source, result) => {
             try {
                 const [, contents] = source.load_contents_finish(result);
                 const raw = parse_bytearray(contents).trim();
                 const value = Number(raw);
-                if (raw && Number.isSafeInteger(value) && value >= 0)
-                    sample = { value, time: GLib.get_monotonic_time() };
+                if (raw && Number.isSafeInteger(value) && value >= 0) {
+                    resolve({ value, time: GLib.get_monotonic_time() });
+                    return;
+                }
             } catch {
-                // A missing counter breaks the sampling interval.
+                // A missing counter breaks only its own sampling interval.
             }
-
-            const previous = this._sample;
-            this._sample = sample;
-            if (!previous || !sample || sample.value < previous.value || sample.time <= previous.time) {
-                callback({ metrics: { [this.color_name[0]]: 0 }, display: '—', tipVals: ['—'] });
-                return;
-            }
-
-            const percent = this.activePercent(sample.value - previous.value, sample.time - previous.time);
-            callback({ metrics: { [this.color_name[0]]: Math.max(0, Math.min(100, Math.round(percent))) } });
+            resolve(null);
         });
+    });
+}
+
+export class Residency extends ElementBase {
+    constructor(extension, config) {
+        super(extension, config);
+        this.max = 100;
+        this._previous = [];
+    }
+
+    collectAsync(callback) {
+        Promise.all(this.constructor.counters.map(readCounter)).then(samples => {
+            const previous = this._previous;
+            this._previous = samples;
+            const percentages = samples.map((sample, i) => {
+                const last = previous[i];
+                if (!last || !sample || sample.value < last.value || sample.time <= last.time)
+                    return null;
+                const percent = this.activePercent(sample.value - last.value, sample.time - last.time);
+                return Math.max(0, Math.min(100, Math.round(percent)));
+            });
+            callback(this.resultFor(percentages));
+        });
+    }
+
+    resultFor(percentages) {
+        const available = percentages.filter(percent => percent !== null);
+        const peak = available.length ? Math.max(...available) : null;
+        return {
+            metrics: { [this.color_name[0]]: peak ?? 0 },
+            display: String(peak ?? '—'),
+            tipVals: [peak ?? '—'],
+        };
     }
 }

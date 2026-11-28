@@ -358,6 +358,7 @@ function read_sensor_async(sensorInfo, callback) {
 
 export { parse_bytearray, source_is_alive, source_remove_if_alive, check_sensors_async, list_sensors_async, read_sensor_async };
 
-// Lunar Lake's graphics/compute GT. The separate media GT is not sampled.
+// Lunar Lake exposes independent idle counters for graphics/compute and media.
 export const xeIdleCounter = Gio.File.new_for_path('/sys/class/drm/card0/device/tile0/gt0/gtidle/idle_residency_ms');
+export const xeMediaIdleCounter = Gio.File.new_for_path('/sys/class/drm/card0/device/tile0/gt1/gtidle/idle_residency_ms');
 export const hasXeGraphicsCounter = xeIdleCounter.query_exists(null);
