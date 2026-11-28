@@ -41,6 +41,7 @@ import { Disk } from './widgets/disk.js';
 import { Fan } from './widgets/fan.js';
 import { Freq } from './widgets/frequency.js';
 import { Gpu } from './widgets/gpu.js';
+import { Npu } from './widgets/npu.js';
 import { Icon } from './widgets/icon.js';
 import { Mem } from './widgets/memory.js';
 import { Net } from './widgets/network.js';
@@ -61,6 +62,7 @@ const WIDGET_CLASSES = {
     net: Net,
     disk: Disk,
     gpu: Gpu,
+    npu: Npu,
     thermal: Thermal,
     fan: Fan,
     battery: Battery,

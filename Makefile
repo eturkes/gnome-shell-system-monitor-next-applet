@@ -1,7 +1,7 @@
 # -*- coding: utf-8; mode: makefile-gmake -*-
 
 UUID = system-monitor-next@paradoxxx.zero.gmail.com
-INSTALLNAME = $(UUID)
+INSTALLNAME = system-monitor-next@eturkes.com
 PREFIX ?= $(HOME)/.local
 
 BASE_MODULES = \
@@ -20,8 +20,8 @@ BASE_MODULES = \
 GSCHEMA_XML = $(UUID)/schemas/org.gnome.shell.extensions.system-monitor-next-applet.gschema.xml
 GSCHEMA_COMPILED = $(UUID)/schemas/gschemas.compiled
 
-VERSION ?= 0
-ZIPFILE = $(UUID).zip
+VERSION ?= 1
+ZIPFILE = $(INSTALLNAME).zip
 
 # Files that must be present in the release zip (sanity check)
 RELEASE_REQUIRED = metadata.json extension.js prefs.js base.js stylesheet.css \
@@ -108,7 +108,7 @@ endif
 	@echo ''
 
 uninstall:
-	$(Q)gnome-extensions uninstall $(UUID)
+	$(Q)gnome-extensions uninstall $(INSTALLNAME)
 
 clean: zip-file.clean build.clean
 

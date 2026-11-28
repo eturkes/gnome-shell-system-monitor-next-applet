@@ -131,7 +131,7 @@ const SMGeneralPrefsPage = GObject.registerClass({
 
 // ** Monitor Configuration Constants **
 
-const MONITOR_TYPES = ['cpu', 'memory', 'swap', 'net', 'disk', 'gpu', 'thermal', 'fan', 'battery', 'freq', 'prometheus'];
+const MONITOR_TYPES = ['cpu', 'memory', 'swap', 'net', 'disk', 'gpu', 'npu', 'thermal', 'fan', 'battery', 'freq', 'prometheus'];
 
 const COLOR_MAP = {
     cpu: ['user', 'system', 'nice', 'iowait', 'other'],
@@ -140,6 +140,7 @@ const COLOR_MAP = {
     net: ['down', 'downerrors', 'up', 'uperrors', 'collisions'],
     disk: ['read', 'write'],
     gpu: ['used', 'memory'],
+    npu: ['busy'],
     thermal: ['tz0'],
     fan: ['fan0'],
     battery: ['batt0'],
@@ -154,6 +155,7 @@ const DEFAULT_COLORS = {
     net: {down: '#fce94f', downerrors: '#ff6e00', up: '#fb74fb', uperrors: '#e0006e', collisions: '#ff0000'},
     disk: {read: '#c65000', write: '#ff6700'},
     gpu: {used: '#00b35b', memory: '#00ff82'},
+    npu: {busy: '#ad7fa8'},
     thermal: {tz0: '#f2002e'},
     fan: {fan0: '#f2002e'},
     battery: {batt0: '#f2002e'},
@@ -282,6 +284,7 @@ function detectDevices(type, callback) {
         break;
     case 'memory':
     case 'swap':
+    case 'npu':
     case 'battery':
         callback(['default']);
         break;
