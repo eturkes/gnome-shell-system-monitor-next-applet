@@ -7,7 +7,7 @@ import UPowerGlib from "gi://UPowerGlib";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { sm_log } from '../utils.js';
 import { ElementBase, build_menu_info } from '../base.js';
-import { source_is_alive } from '../common.js';
+import { source_is_alive, is_cancelled_error } from '../common.js';
 
 const UPower = UPowerGlib;
 
@@ -58,7 +58,7 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
     }
 
     _poll_quickSettings() {
-        if (this._destroyed || this._proxy) {
+        if (this._proxy) {
             this._poll_handler_id = undefined;
             return GLib.SOURCE_REMOVE;
         }
@@ -136,9 +136,9 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
             }
         } else {
             this._proxy.GetDevicesRemote((devices, error) => {
-                if (this._destroyed)
-                    return;
                 if (error) {
+                    if (is_cancelled_error(error))
+                        return;
                     sm_log('Power proxy error: ' + error, 'error');
                     this._hideBattery();
                     return;
@@ -154,7 +154,7 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
                 }
                 if (!battery_found)
                     this._hideBattery();
-            });
+            }, this._cancellable);
             return;
         }
         if (!battery_found)
@@ -201,10 +201,6 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
     }
 
     destroy() {
-        if (this._proxy) {
-            this._proxy.disconnectObject(this);
-            this._proxy = null;
-        }
         if (this._poll_handler_id) {
             // Spelled out literally rather than via source_remove_if_alive()
             // so that EGO's lint (EGO-L-004), which pattern-matches a literal
@@ -213,6 +209,10 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
             if (source_is_alive(this._poll_handler_id))
                 GLib.source_remove(this._poll_handler_id);
             this._poll_handler_id = undefined;
+        }
+        if (this._proxy) {
+            this._proxy.disconnectObject(this);
+            this._proxy = null;
         }
         ElementBase.prototype.destroy.call(this);
     }

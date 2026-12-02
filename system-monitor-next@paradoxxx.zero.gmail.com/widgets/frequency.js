@@ -3,7 +3,7 @@
 import { gettext as _ } from "resource:///org/gnome/shell/extensions/extension.js";
 import Gio from "gi://Gio";
 import GTop from "gi://GTop";
-import { parse_bytearray } from '../common.js';
+import { parse_bytearray, is_cancelled_error } from '../common.js';
 import { ElementBase } from '../base.js';
 
 const Freq = class SystemMonitor_Freq extends ElementBase {
@@ -47,7 +47,6 @@ const Freq = class SystemMonitor_Freq extends ElementBase {
         // load_contents_finish here must not break the chain, or the
         // callback would never fire and update() would time out every tick.
         const readNext = () => {
-            if (this._destroyed) { callback(null); return; }
             if (pos >= indices.length) {
                 if (read_count === 0) {
                     callback(null);
@@ -61,7 +60,7 @@ const Freq = class SystemMonitor_Freq extends ElementBase {
             }
             let i = indices[pos++];
             let file = Gio.file_new_for_path(`/sys/devices/system/cpu/cpu${i}/cpufreq/scaling_cur_freq`);
-            file.load_contents_async(null, (source, result) => {
+            file.load_contents_async(this._cancellable, (source, result) => {
                 try {
                     let [, contents] = source.load_contents_finish(result);
                     let current_freq = parseInt(parse_bytearray(contents));
@@ -70,7 +69,9 @@ const Freq = class SystemMonitor_Freq extends ElementBase {
                         max_frequency = Math.max(max_frequency, current_freq);
                         read_count++;
                     }
-                } catch {
+                } catch (e) {
+                    if (is_cancelled_error(e))
+                        return;
                     // cpufreq unavailable for this core; skip it
                 }
                 readNext();

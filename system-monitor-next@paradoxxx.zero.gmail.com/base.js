@@ -660,6 +660,9 @@ export const ElementBase = class SystemMonitor_ElementBase extends TipBox {
         this.timeout = null;
         this._updateErrorLogged = false;
         this._asyncGen = 0;
+        // Shared by every async Gio call the widget makes; cancelled in
+        // destroy() so that no in-flight I/O completes into a dead widget.
+        this._cancellable = new Gio.Cancellable();
 
         // Lower bound for an auto-scaled graph, in the widget's own units.
         // Widgets with a meaningful resting range raise this; 1 keeps the
@@ -928,7 +931,6 @@ export const ElementBase = class SystemMonitor_ElementBase extends TipBox {
                 GLib.PRIORITY_DEFAULT,
                 this.graph_scale_cooldown_delay_minutes * 60,
                 () => {
-                    if (this._destroyed) return GLib.SOURCE_REMOVE;
                     this.graph_scale_cooldown_timer_id = null;
                     this.restart_cooldown_timer();
                     return GLib.SOURCE_REMOVE;
@@ -968,8 +970,6 @@ export const ElementBase = class SystemMonitor_ElementBase extends TipBox {
      * id before re-arming.
      */
     revive_timers() {
-        if (this._destroyed)
-            return false;
         let revived = false;
         // Clear a latched async collect before the update below, so that
         // update() is free to start a fresh one rather than seeing the stale
@@ -1032,8 +1032,6 @@ export const ElementBase = class SystemMonitor_ElementBase extends TipBox {
     //           }
     //           }
     update() {
-        if (this._destroyed)
-            return GLib.SOURCE_REMOVE;
         if (!this.menu_visible && !this.actor.visible) {
             return GLib.SOURCE_CONTINUE;
         }
@@ -1063,8 +1061,6 @@ export const ElementBase = class SystemMonitor_ElementBase extends TipBox {
                         this._asyncPending = false;
                         source_remove_if_alive(this._asyncTimeoutId);
                         this._asyncTimeoutId = null;
-                        if (this._destroyed)
-                            return;
                         this._applyCollected(data);
                     });
                 }
@@ -1212,11 +1208,7 @@ export const ElementBase = class SystemMonitor_ElementBase extends TipBox {
         this.chart.resize(width);
     }
     destroy() {
-        this._destroyed = true;
-        this.extension._Schema.disconnectObject(this);
-        if (this.chart)
-            this.chart.destroy();
-        TipBox.prototype.destroy.call(this);
+        // Sources first, so none of their callbacks can run from here on.
         source_remove_if_alive(this._initialUpdateId);
         this._initialUpdateId = null;
         source_remove_if_alive(this.timeout);
@@ -1225,5 +1217,13 @@ export const ElementBase = class SystemMonitor_ElementBase extends TipBox {
         this.graph_scale_cooldown_timer_id = null;
         source_remove_if_alive(this._asyncTimeoutId);
         this._asyncTimeoutId = null;
+        // Abort in-flight I/O, and turn any collectAsync() completion that
+        // does not go through the cancellable into a stale-generation no-op.
+        this._cancellable.cancel();
+        this._asyncGen++;
+        this.extension._Schema.disconnectObject(this);
+        if (this.chart)
+            this.chart.destroy();
+        TipBox.prototype.destroy.call(this);
     }
 }

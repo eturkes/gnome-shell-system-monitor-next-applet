@@ -3,7 +3,7 @@
 import { gettext as _ } from "resource:///org/gnome/shell/extensions/extension.js";
 import GLib from "gi://GLib";
 import Gio from "gi://Gio";
-import { parse_bytearray } from '../common.js';
+import { parse_bytearray, is_cancelled_error } from '../common.js';
 import { ElementBase } from '../base.js';
 
 const Disk = class SystemMonitor_Disk extends ElementBase {
@@ -48,9 +48,15 @@ const Disk = class SystemMonitor_Disk extends ElementBase {
 
     collectAsync(callback) {
         let file = Gio.file_new_for_path('/proc/diskstats');
-        file.load_contents_async(null, (source, result) => {
-            if (this._destroyed) { callback(null); return; }
-            let as_r = source.load_contents_finish(result);
+        file.load_contents_async(this._cancellable, (source, result) => {
+            let as_r;
+            try {
+                as_r = source.load_contents_finish(result);
+            } catch (e) {
+                if (is_cancelled_error(e))
+                    return;
+                throw e;
+            }
             let lines = parse_bytearray(as_r[1]).toString().split('\n');
             let accum = [0, 0];
 

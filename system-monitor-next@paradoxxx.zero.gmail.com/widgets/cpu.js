@@ -184,9 +184,9 @@ const Cpu = class SystemMonitor_Cpu extends ElementBase {
     }
     _loadAvgState() {
         const path = this._getAvgStateFile();
-        Gio.File.new_for_path(path).load_contents_async(null, (file, result) => {
-            if (this._destroyed)
-                return;
+        // A cancelled load throws from load_contents_finish(), which
+        // _applyAvgState() already treats as "no saved state".
+        Gio.File.new_for_path(path).load_contents_async(this._cancellable, (file, result) => {
             this._applyAvgState(file, result, path);
         });
     }
