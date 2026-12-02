@@ -30,8 +30,14 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
         this._timeString = '-- ';
         this._gicon = Gio.icon_new_for_string(DEFAULT_BATTERY_ICON);
 
+        // One repeating 1 s source drives the proxy lookup. Attempts back off
+        // exponentially (at ticks 1, 2, 4, 8, ...) by skipping ticks until
+        // the next attempt is due, so a single source id covers the whole
+        // poll instead of a chain of one-shots.
         this._poll_attempts = 0;
         this._max_poll_attempts = 9;
+        this._poll_ticks = 0;
+        this._poll_next_tick = 1;
         this._poll_handler_id = GLib.timeout_add_seconds(
             GLib.PRIORITY_DEFAULT, 1, this._poll_quickSettings.bind(this)
         );
@@ -52,8 +58,14 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
     }
 
     _poll_quickSettings() {
-        if (this._destroyed || this._proxy)
+        if (this._destroyed || this._proxy) {
+            this._poll_handler_id = undefined;
             return GLib.SOURCE_REMOVE;
+        }
+
+        this._poll_ticks++;
+        if (this._poll_ticks < this._poll_next_tick)
+            return GLib.SOURCE_CONTINUE;
 
         try {
             const proxy = (
@@ -91,19 +103,22 @@ const Battery = class SystemMonitor_Battery extends ElementBase {
             return GLib.SOURCE_REMOVE;
         }
 
-        const next_delay = Math.pow(2, this._poll_attempts - 1);
-        this._poll_handler_id = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, next_delay, this._poll_quickSettings.bind(this));
-        return GLib.SOURCE_REMOVE;
+        this._poll_next_tick *= 2;
+        return GLib.SOURCE_CONTINUE;
     }
 
-    // The proxy poll is a chain of one-shot timeouts, so a sweep that kills
-    // one link ends it for good: _proxy is never acquired, _onBatteryChanged
-    // never runs, and the widget shows 0% with the placeholder icon forever.
-    // A cleared _poll_handler_id means the chain finished on its own (proxy
-    // found, or attempts exhausted), which must not be restarted.
+    // If a GC sweep kills the poll source, _proxy is never acquired,
+    // _onBatteryChanged never runs, and the widget shows 0% with the
+    // placeholder icon forever. A cleared _poll_handler_id means the poll
+    // finished on its own (proxy found, or attempts exhausted), which must
+    // not be restarted. The tick and attempt counters survive, so the
+    // backoff schedule picks up where it left off.
     revive_timers() {
         let revived = super.revive_timers();
         if (!this._proxy && this._poll_handler_id && !source_is_alive(this._poll_handler_id)) {
+            // Already destroyed by the sweep, so there is nothing to remove;
+            // clear the dead id right before replacing it.
+            this._poll_handler_id = undefined;
             this._poll_handler_id = GLib.timeout_add_seconds(
                 GLib.PRIORITY_DEFAULT, 1, this._poll_quickSettings.bind(this)
             );
