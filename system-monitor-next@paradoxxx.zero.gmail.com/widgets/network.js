@@ -62,15 +62,14 @@ const Net = class SystemMonitor_Net extends ElementBase {
     }
 
     _detectInterfacesAsync(generation) {
-        Gio.File.new_for_path('/proc/net/dev').load_contents_async(null, async (file, result) => {
-            if (this._destroyed) return;
+        Gio.File.new_for_path('/proc/net/dev').load_contents_async(this._cancellable, async (file, result) => {
             try {
                 let [, contents] = file.load_contents_finish(result);
                 let lines = new TextDecoder().decode(contents).split('\n');
                 let candidates = lines.slice(2, -1)
                     .map(line => line.replace(/^\s+/g, '').split(':')[0]);
                 let interfaces = await Promise.all(candidates.map(ifc => this._checkFallbackInterface(ifc)));
-                if (!this._destroyed && generation === this._ifaceGeneration)
+                if (generation === this._ifaceGeneration)
                     this._replaceInterfaces(interfaces.filter(ifc => ifc !== null));
             } catch { /* /proc/net/dev unavailable */ }
         });
@@ -79,11 +78,7 @@ const Net = class SystemMonitor_Net extends ElementBase {
     _checkFallbackInterface(ifc) {
         return new Promise(resolve => {
             Gio.File.new_for_path('/sys/class/net/' + ifc + '/operstate')
-                .load_contents_async(null, (opFile, opResult) => {
-                    if (this._destroyed) {
-                        resolve(null);
-                        return;
-                    }
+                .load_contents_async(this._cancellable, (opFile, opResult) => {
                     try {
                         let [, opContents] = opFile.load_contents_finish(opResult);
                         let up = new TextDecoder().decode(opContents).trim() === 'up';
@@ -106,7 +101,7 @@ const Net = class SystemMonitor_Net extends ElementBase {
     _checkPhysicalInterface(ifc, resolve) {
         Gio.File.new_for_path('/sys/class/net/' + ifc + '/device')
             .query_info_async('standard::type', Gio.FileQueryInfoFlags.NONE,
-                GLib.PRIORITY_DEFAULT, null, (file, result) => {
+                GLib.PRIORITY_DEFAULT, this._cancellable, (file, result) => {
                 try {
                     file.query_info_finish(result);
                     resolve(ifc);
@@ -238,6 +233,8 @@ const Net = class SystemMonitor_Net extends ElementBase {
                 device.disconnectObject(this);
             this._nmDevices = null;
         }
+        // Any interface scan still in flight is now stale.
+        this._ifaceGeneration++;
         super.destroy();
     }
 }

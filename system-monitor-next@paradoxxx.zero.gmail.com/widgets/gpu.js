@@ -5,6 +5,7 @@ import Gio from "gi://Gio";
 import { xeIdleCounter, xeMediaIdleCounter } from '../common.js';
 import { Residency } from './residency.js';
 import { ElementBase } from '../base.js';
+import { is_cancelled_error } from '../common.js';
 
 const Gpu = class SystemMonitor_Gpu extends ElementBase {
     static metadata = {
@@ -36,12 +37,15 @@ const Gpu = class SystemMonitor_Gpu extends ElementBase {
             let script = ['/usr/bin/env', 'bash', path + '/gpu_usage.sh', this.gpu_index];
             let proc = new Gio.Subprocess({argv: script, flags: Gio.SubprocessFlags.STDOUT_PIPE});
             proc.init(null);
-            proc.communicate_utf8_async(null, null, (p, result) => {
-                if (this._destroyed) {
-                    callback(null);
-                    return;
+            proc.communicate_utf8_async(null, this._cancellable, (p, result) => {
+                let ok, output;
+                try {
+                    [ok, output] = p.communicate_utf8_finish(result);
+                } catch (e) {
+                    if (is_cancelled_error(e))
+                        return;
+                    throw e;
                 }
-                let [ok, output] = p.communicate_utf8_finish(result);
                 if (!ok) {
                     callback(null);
                     return;

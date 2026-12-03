@@ -20,7 +20,6 @@ const Prometheus = class SystemMonitor_Prometheus extends ElementBase {
     constructor(extension, config) {
         super(extension, config);
         this._session = new Soup.Session({timeout: 10});
-        this._cancellable = new Gio.Cancellable();
         this._server = config.server || 'http://localhost:9100';
         this._metric = config.metric || 'up';
         this._setLabels();
@@ -138,10 +137,6 @@ const Prometheus = class SystemMonitor_Prometheus extends ElementBase {
     }
 
     destroy() {
-        if (this._cancellable) {
-            this._cancellable.cancel();
-            this._cancellable = null;
-        }
         if (this._session) {
             this._session.abort();
             this._session = null;

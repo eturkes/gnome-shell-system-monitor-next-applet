@@ -41,6 +41,16 @@ function source_remove_if_alive(id) {
         GLib.Source.remove(id);
 }
 
+/**
+ * True if `error` is the G_IO_ERROR_CANCELLED a cancelled async operation
+ * reports. That is the expected outcome of tearing a widget down mid-read,
+ * so callers return quietly on it instead of logging.
+ */
+function is_cancelled_error(error) {
+    return error instanceof GLib.Error &&
+        error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
+}
+
 // Discriminator for a chip whose `name` collides with another chip of the same
 // sensor type. The `device` symlink names the underlying device node (nvme0 for
 // a drive, 0000:c1:00.0 for a GPU), which is both unique and stable across
@@ -324,9 +334,15 @@ function _read_chip_async(chip, callback) {
     }
 }
 
-function read_sensor_async(sensorInfo, callback) {
+// `callback` is not invoked once `cancellable` has been cancelled.
+function read_sensor_async(sensorInfo, callback, cancellable = null) {
     if (sensorInfo.chip) {
+        // The chip read is shared between every widget on that chip, so one
+        // caller's cancellable cannot abort it; it only drops this caller's
+        // result.
         _read_chip_async(sensorInfo.chip, chipData => {
+            if (cancellable?.is_cancelled())
+                return;
             let value = chipData?.[sensorInfo.sensorLabel]?.[sensorInfo.rawKey];
             if (value === undefined) {
                 callback(null);
@@ -343,20 +359,23 @@ function read_sensor_async(sensorInfo, callback) {
             callback(null);
             return;
         }
-        file.load_contents_async(null, (source, result) => {
+        file.load_contents_async(cancellable, (source, result) => {
+            let contents;
             try {
-                let [, contents] = source.load_contents_finish(result);
-                callback(parseInt(parse_bytearray(contents)));
-            } catch {
-                callback(null);
+                [, contents] = source.load_contents_finish(result);
+            } catch (e) {
+                if (!is_cancelled_error(e))
+                    callback(null);
+                return;
             }
+            callback(parseInt(parse_bytearray(contents)));
         });
     } else {
         callback(null);
     }
 }
 
-export { parse_bytearray, source_is_alive, source_remove_if_alive, check_sensors_async, list_sensors_async, read_sensor_async };
+export { parse_bytearray, source_is_alive, source_remove_if_alive, is_cancelled_error, check_sensors_async, list_sensors_async, read_sensor_async };
 
 // Lunar Lake exposes independent idle counters for graphics/compute and media.
 export const xeIdleCounter = Gio.File.new_for_path('/sys/class/drm/card0/device/tile0/gt0/gtidle/idle_residency_ms');
